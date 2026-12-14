@@ -5,6 +5,7 @@ import edu.androidsec.notes.data.RoomNotesRepository
 import edu.androidsec.notes.data.db.NoteDao
 import edu.androidsec.notes.data.db.NoteEntity
 import edu.androidsec.notes.data.db.NotesDatabase
+import edu.androidsec.notes.security.NotesCryptoManager
 import junit.framework.TestCase
 import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertTrue
@@ -34,7 +35,10 @@ class NoteDaoTest {
         ).build()
 
         dao = database.noteDao()
-        repository = RoomNotesRepository(dao)
+        repository = RoomNotesRepository(
+            dao = dao,
+            crypto = NotesCryptoManager()
+        )
     }
 
     @After
@@ -140,7 +144,10 @@ class NoteDaoTest {
         insertNote(title = "path\\to\\file")
         insertNote(title = "pathtofile")
 
-        val repository = RoomNotesRepository(dao)
+        val repository = RoomNotesRepository(
+            dao = dao,
+            crypto = NotesCryptoManager()
+        )
 
         val result = repository.search("\\").first()
 

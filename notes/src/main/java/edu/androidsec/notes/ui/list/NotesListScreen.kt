@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -62,7 +63,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
-fun NotesListScreen(onOpenNote: (Long) -> Unit) {
+fun NotesListScreen(
+    onOpenNote: (Long) -> Unit,
+    onOpenSettings: () -> Unit
+) {
     val container = LocalContext.current.appContainer
 
     val viewModel: NotesListViewModel = viewModel {
@@ -82,6 +86,7 @@ fun NotesListScreen(onOpenNote: (Long) -> Unit) {
         onOpen = onOpenNote,
         onAdd = { onOpenNote(NoteRoute.NEW_NOTE_ID) },
         onDelete = viewModel::delete,
+        onOpenSettings = onOpenSettings
     )
 }
 
@@ -96,7 +101,8 @@ private fun NotesListContent(
     onSortOrderChange: (NoteSortOrder) -> Unit,
     onOpen: (Long) -> Unit,
     onAdd: () -> Unit,
-    onDelete: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    onDelete: (Long) -> Unit
 ) {
     val searchState = rememberTextFieldState(initialText = searchQuery)
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -124,6 +130,14 @@ private fun NotesListContent(
             TopAppBar(
                 title = {
                     Text(stringResource(R.string.list_title))
+                },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = "Настройки"
+                        )
+                    }
                 }
             )
         },

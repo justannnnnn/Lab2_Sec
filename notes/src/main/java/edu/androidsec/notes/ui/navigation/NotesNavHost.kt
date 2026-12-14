@@ -25,6 +25,7 @@ import edu.androidsec.notes.R
 import edu.androidsec.notes.appContainer
 import edu.androidsec.notes.deeplink.IncomingNote
 import edu.androidsec.notes.ui.list.NotesListScreen
+import edu.androidsec.notes.ui.list.SecretTemplateSettingsScreen
 import edu.androidsec.notes.ui.note.NoteScreen
 import kotlinx.coroutines.flow.StateFlow
 
@@ -98,6 +99,9 @@ fun NotesNavHost(
                     onOpenNote = { id ->
                         navController.navigate(NoteRoute(id))
                     },
+                    onOpenSettings = {
+                        navController.navigate(SettingsRoute)
+                    }
                 )
             }
 
@@ -109,6 +113,14 @@ fun NotesNavHost(
                     onBack = {
                         navController.popBackStack()
                     },
+                )
+            }
+
+            composable<SettingsRoute> {
+                SecretTemplateSettingsScreen(
+                    onBack = {
+                        navController.popBackStack()
+                    }
                 )
             }
         }

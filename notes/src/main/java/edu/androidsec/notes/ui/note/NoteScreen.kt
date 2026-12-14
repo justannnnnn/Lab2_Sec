@@ -76,7 +76,8 @@ fun NoteScreen(noteId: Long, onBack: () -> Unit) {
             container.notesRepository,
             container.photoStore,
             container.reminderScheduler,
-            container.deleteCoordinator
+            container.deleteCoordinator,
+            container.secretNoteTemplateStore
         )
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()

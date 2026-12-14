@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import edu.androidsec.notes.R
 import edu.androidsec.notes.data.NotesRepository
 import edu.androidsec.notes.data.db.DeleteCoordinator
+import edu.androidsec.notes.di.SecretNoteTemplateStore
 import edu.androidsec.notes.domain.Note
 import edu.androidsec.notes.photo.PhotoStore
 import edu.androidsec.notes.reminder.ReminderScheduler
@@ -55,6 +56,7 @@ class NoteViewModel(
     private val photoStore: PhotoStore,
     private val reminderScheduler: ReminderScheduler,
     private val deleteCoordinator: DeleteCoordinator,
+    private val secretNoteTemplateStore: SecretNoteTemplateStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NoteUiState(noteId = noteId))
@@ -105,7 +107,51 @@ class NoteViewModel(
 
     fun onBodyChange(value: String) = _uiState.update { it.copy(body = value) }
 
-    fun onSecretChange(value: Boolean) = _uiState.update { it.copy(isSecret = value) }
+    fun onSecretChange(value: Boolean) {
+        val currentState = _uiState.value
+
+        _uiState.update {
+            it.copy(isSecret = value)
+        }
+
+        // Применяем шаблон только при создании новой секретной заметки.
+        if (
+            value &&
+            currentState.isNew &&
+            !currentState.isSecret &&
+            currentState.title.isBlank() &&
+            currentState.body.isBlank() &&
+            currentState.tags.isBlank()
+        ) {
+            viewModelScope.launch {
+                val template = runCatching {
+                    secretNoteTemplateStore.getTemplate()
+                }.onFailure {
+                    Log.w(TAG, "Cannot load secret note template", it)
+                }.getOrNull()
+
+                if (template != null) {
+                    _uiState.update {
+                        if (
+                            it.isNew &&
+                            it.isSecret &&
+                            it.title.isBlank() &&
+                            it.body.isBlank() &&
+                            it.tags.isBlank()
+                        ) {
+                            it.copy(
+                                title = template.title,
+                                body = template.body,
+                                tags = template.tags
+                            )
+                        } else {
+                            it
+                        }
+                    }
+                }
+            }
+        }
+    }
     fun save() {
         viewModelScope.launch {
             val state = _uiState.value

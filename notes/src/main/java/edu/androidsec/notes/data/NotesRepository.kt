@@ -6,6 +6,7 @@ import edu.androidsec.notes.data.db.toEntity
 import edu.androidsec.notes.domain.Note
 import edu.androidsec.notes.domain.NoteSortOrder
 import edu.androidsec.notes.domain.NoteValidationRules
+import edu.androidsec.notes.security.NotesCryptoManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -28,41 +29,53 @@ interface NotesRepository {
 }
 
 class RoomNotesRepository(
-    private val dao: NoteDao
+    private val dao: NoteDao,
+    private val crypto: NotesCryptoManager
 ) : NotesRepository {
 
     override fun observeAll(): Flow<List<Note>> =
         dao.observeAll().map { list ->
-            list.map { it.toDomain() }
+            list.map { it.toDomain(crypto) }
         }
 
     override fun search(
         query: String,
         sortOrder: NoteSortOrder
     ): Flow<List<Note>> {
-        val escapedQuery = query.trim()
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
+        val normalizedQuery = query.trim()
 
-        val result = when (sortOrder) {
-            NoteSortOrder.UPDATED_NEWEST ->
-                dao.searchNewest(escapedQuery)
+        return dao.observeAll().map { entities ->
+            val notes = entities.map { entity ->
+                entity.toDomain(crypto)
+            }
 
-            NoteSortOrder.UPDATED_OLDEST ->
-                dao.searchOldest(escapedQuery)
+            val filteredNotes = if (normalizedQuery.isBlank()) {
+                notes
+            } else {
+                notes.filter { note ->
+                    !note.isSecret && (
+                        note.title.contains(normalizedQuery, ignoreCase = true) ||
+                            note.body.contains(normalizedQuery, ignoreCase = true) ||
+                            note.tags.contains(normalizedQuery, ignoreCase = true)
+                        )
+                }
+            }
 
-            NoteSortOrder.TITLE_ASC ->
-                dao.searchByTitle(escapedQuery)
-        }
+            when (sortOrder) {
+                NoteSortOrder.UPDATED_NEWEST ->
+                    filteredNotes.sortedByDescending { it.updatedAt }
 
-        return result.map { list ->
-            list.map { it.toDomain() }
+                NoteSortOrder.UPDATED_OLDEST ->
+                    filteredNotes.sortedBy { it.updatedAt }
+
+                NoteSortOrder.TITLE_ASC ->
+                    filteredNotes.sortedBy { it.title.lowercase() }
+            }
         }
     }
 
     override suspend fun get(id: Long): Note? =
-        dao.getById(id)?.toDomain()
+        dao.getById(id)?.toDomain(crypto)
 
     override suspend fun save(note: Note): Long {
         require(NoteValidationRules.validateNote(note)) {
@@ -73,7 +86,7 @@ class RoomNotesRepository(
             updatedAt = System.currentTimeMillis()
         )
 
-        val rowId = dao.upsert(stamped.toEntity())
+        val rowId = dao.upsert(stamped.toEntity(crypto))
 
         return if (note.isNew) rowId else note.id
     }
